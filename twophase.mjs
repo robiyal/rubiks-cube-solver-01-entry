@@ -7,11 +7,16 @@
 // shortest found, not merely the first. Node counts — never the clock —
 // decide when to stop, so the same input always gives the same output.
 //
+// V2 adds a third pairwise phase-1 pruning table, (flip, twist), on top of
+// the two slice tables: the phase-1 bound is the max of all three, which
+// prunes the phase-1 tree harder and leaves more of the node budget for
+// finding shorter solutions.
+//
 //   initTables()                                   build all tables once
 //   solve(cube, {maxLength, nodes, first})         {moves, nodes}
 //
 // Moves are numbers m = face*3 + power (face 0..5 = U,R,F,D,L,B; power
-// 0 quarter clockwise, 1 half, 2 counter-clockwise), as in cube.mjs.
+// 0 quarter clockwise, 1 half, 2 counter-clockwise quarter), as in cube.mjs.
 
 import { BASIC, Cube } from './cube.mjs';
 
@@ -150,6 +155,7 @@ const N_URtoDF = 20160;    // P(12,6)
 const N_URtoUL = 1320;     // P(12,3)
 const N_UBtoDF = 1320;
 const N_PARITY = 2;
+const N_FLIPTWIST = N_FLIP * N_TWIST; // 2048 * 2187 = 4,478,976
 
 // New parity after move m: quarter turns flip it, half turns do not.
 const PARITY_MOVE = [
@@ -261,6 +267,25 @@ export function initTables() {
     const flip = (i / N_SLICE1) | 0;
     return T.flip[flip * 18 + m] * N_SLICE1 + ((T.FRtoBR[slice * 24 * 18 + m] / 24) | 0);
   });
+  // Joint (flip, twist) distance: the third pairwise phase-1 heuristic.
+  // Built with an inline BFS (no closure per edge) because it is 4.48M states.
+  // No clock is read here: the BFS order is fixed, so the table is identical
+  // on every run.
+  {
+    T.flipTwist = new Uint8Array(N_FLIPTWIST).fill(255);
+    T.flipTwist[0] = 0;
+    const q = [0];
+    for (let head = 0; head < q.length; head++) {
+      const i = q[head];
+      const f = (i / N_TWIST) | 0, t = i % N_TWIST;
+      const d = T.flipTwist[i] + 1;
+      const fb = f * 18, tb = t * 18;
+      for (let m = 0; m < 18; m++) {
+        const j = T.flip[fb + m] * N_TWIST + T.twist[tb + m];
+        if (T.flipTwist[j] === 255) { T.flipTwist[j] = d; q.push(j); }
+      }
+    }
+  }
   // Phase-2 distances: slice-2 (order of the slice edges) combined with the
   // corner / edge permutation coordinates and the parity. Inside the subgroup
   // the FRtoBR coordinate equals its slice-2 part, so the FRtoBR move table
@@ -304,8 +329,9 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
   let stop = false;
 
   // Lower bounds on the moves still needed, from the pruning tables.
+  // The phase-1 bound is the max of the three pairwise tables.
   const dist1 = (flip, twist, slice) =>
-    Math.max(T.sliceFlip[N_SLICE1 * flip + slice], T.sliceTwist[N_SLICE1 * twist + slice]);
+    Math.max(T.sliceFlip[N_SLICE1 * flip + slice], T.sliceTwist[N_SLICE1 * twist + slice], T.flipTwist[flip * N_TWIST + twist]);
   const dist2 = (urtodf, urftodlf, frtobr, parity) =>
     Math.max(
       T.sliceURtoDFParity[(N_SLICE2 * urtodf + frtobr) * 2 + parity],
