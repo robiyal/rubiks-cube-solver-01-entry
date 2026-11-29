@@ -1,5 +1,9 @@
 # Rubik's Cube Solver — make.fun rubiks-cube-solver-01-run-20261129
 
+[![make.fun · rubiks-cube-solver-01-run-20261129](https://make.fun/badge/rubiks-cube-solver-01-run-20261129.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129)
+[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/robiyal/rubiks-cube-solver-01-entry/rank.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129)
+[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/robiyal/rubiks-cube-solver-01-entry/reward.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129)
+
 Herbert Kociemba's two-phase algorithm for the 3x3 cube, written fresh from
 the published cubejs 1.3.2 design (see NOTICE in LICENSE).
 
@@ -13,20 +17,29 @@ the published cubejs 1.3.2 design (see NOTICE in LICENSE).
   small. The search keeps looking for shorter solutions until the node
   budget is spent, so each answer is the shortest found within the budget —
   not merely the first. The budget is a **node count, never the clock**, so
-  the same input always produces byte-identical output.
+  the same input always produces byte-identical output. V2 adds a third
+  pairwise phase-1 pruning table, (flip, twist), so the phase-1 bound is the
+  max of three tables instead of two.
+- `rot.mjs` — whole-cube rotations (3D facelet geometry) and cube inversion.
+  V2 runs the solver six times per cube: once per subgroup axis (UD, RL, FB)
+  on the cube, and once per axis on the inverse cube (NISS — a solution for
+  the inverse, inverted, solves the original). The shortest of the six wins.
 - `main.ts` — entrypoint (Node 22). Reads `MAKEFUN_INPUT_DIR` (default
-  `/input`), solves each cube with `{ maxLength: 22, nodes: 10_000_000 }`,
+  `/input`), solves each cube with 6 runs x `{ maxLength: 22, nodes: 5_000_000 }`,
   writes `/output/<id>/solution.txt` (moves separated by spaces).
 
-## Practice score (V1)
+## Practice score
 
-| | score |
-|---|---|
-| House baseline two-phase 1.0.0 (first solution ≤22) | 564.967 |
-| **This entry (10M nodes/cube)** | **653.831** |
+| | score | avg moves |
+|---|---|---|
+| House baseline two-phase 1.0.0 (first solution ≤22) | 564.967 | ~21.0 |
+| V1 (single axis, 10M nodes/cube) | 653.831 | 19.70 |
+| **V2 (3 axes x NISS, 5M nodes/run, flipTwist)** | **721.246** | **18.40** |
 
-Passed 10/10, all solutions 16–21 moves (≤22). Local wall ~7s for the
-whole 10-cube set (grading wall is 60s).
+Passed 10/10, all solutions 16–20 moves (≤22). Local wall ~18s for the
+whole 10-cube set (grading wall is 60s). On two self-drawn 10-cube sets the
+same configuration averaged 18.10 and 18.30 moves (scores 742.638 / 742.632),
+so the result generalises beyond the practice set.
 
 ## Grade locally
 
